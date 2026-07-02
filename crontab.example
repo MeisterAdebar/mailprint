@@ -1,0 +1,4 @@
+# Alle 5 Minuten prüfen und ggf. Anhänge drucken.
+# Mit `crontab -e` einfügen (Pfade an tatsächlichen Speicherort anpassen).
+
+*/5 * * * * /usr/bin/env bash -c 'set -a; source /home/pi/mailprint/.env; set +a; /usr/bin/python3 /home/pi/mailprint/mail_print.py' >> /home/pi/mailprint/mail_print.log 2>&1
