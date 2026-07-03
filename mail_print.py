@@ -51,7 +51,7 @@ ATTACHMENT_DIR = Path("/tmp/mail_print_attachments")
 ATTACHMENT_DIR.mkdir(exist_ok=True)
 
 logging.basicConfig(
-    level=logging.INFO,
+    level=logging.WARNING,  # nur Drucke + Fehler; für volle Details auf DEBUG stellen
     format="%(asctime)s [%(levelname)s] %(message)s",
 )
 log = logging.getLogger("mail_print")
@@ -86,7 +86,7 @@ def print_file(path: Path):
     if path.suffix.lower() == ".pdf" and PDF_PAGE_RANGE:
         cmd += ["-P", PDF_PAGE_RANGE]
     cmd.append(str(path))
-    log.info("Drucke: %s (%s)", path.name, " ".join(cmd))
+    log.warning("Gedruckt: %s", path.name)
     subprocess.run(cmd, check=True)
 
 
@@ -98,7 +98,7 @@ def process_message(msg_data: bytes):
     if not matches_filter(from_addr, subject):
         return
 
-    log.info("Treffer: von=%s betreff=%s", from_addr, subject)
+    log.debug("Treffer: von=%s betreff=%s", from_addr, subject)
 
     found_attachment = False
     for part in msg.walk():
@@ -110,7 +110,7 @@ def process_message(msg_data: bytes):
         filename = decode_mime(filename)
         ext = Path(filename).suffix.lower()
         if ext not in ALLOWED_EXTENSIONS:
-            log.info("Überspringe Anhang mit unerlaubter Endung: %s", filename)
+            log.debug("Überspringe Anhang mit unerlaubter Endung: %s", filename)
             continue
 
         out_path = ATTACHMENT_DIR / filename
@@ -119,7 +119,7 @@ def process_message(msg_data: bytes):
         found_attachment = True
 
     if not found_attachment:
-        log.info("Keine passenden Anhänge in dieser Mail gefunden.")
+        log.debug("Keine passenden Anhänge in dieser Mail gefunden.")
 
 
 # ---------------------------------------------------------------------------
@@ -138,7 +138,7 @@ def fetch_unseen(imap: imaplib.IMAP4_SSL, mailbox: str):
         status, msg_data = imap.fetch(num, "(RFC822)")
         if status != "OK":
             continue
-        log.info("Verarbeite Mail aus Label: %s", mailbox)
+        log.debug("Verarbeite Mail aus Label: %s", mailbox)
         process_message(msg_data[0][1])
         imap.store(num, "+FLAGS", "\\Seen")
 
@@ -149,11 +149,11 @@ def run_once():
     try:
         imap = imaplib.IMAP4_SSL(IMAP_HOST)
         imap.login(IMAP_USER, IMAP_PASS)
-        log.info("Verbunden, prüfe ungelesene Mails in %s ...", MAILBOXES)
+        log.debug("Verbunden, prüfe ungelesene Mails in %s ...", MAILBOXES)
         for mailbox in MAILBOXES:
             fetch_unseen(imap, mailbox)
         imap.logout()
-        log.info("Durchlauf abgeschlossen.")
+        log.debug("Durchlauf abgeschlossen.")
     except (imaplib.IMAP4.abort, OSError) as e:
         log.error("Verbindung fehlgeschlagen: %s", e)
         sys.exit(1)
